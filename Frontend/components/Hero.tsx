@@ -27,7 +27,7 @@ export default function Hero() {
             >
               Report a Complaint
             </Link>
-
+              
             <Link
               href="/track"
               className="rounded-lg border border-slate-300 bg-white px-6 py-3 text-center text-sm font-semibold text-slate-700 transition hover:border-green-700 hover:text-green-700"
