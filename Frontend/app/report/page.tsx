@@ -6,22 +6,36 @@ export default function Report() {
   const [description, setDescription] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [complaintId, setComplaintId] = useState("");
+  const [location, setLocation] = useState("");
+  
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  event.preventDefault();
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const newComplaintId = `FS-${Date.now()}`;
+  try {
+    const response = await fetch("/api/complaints", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        description,
+        location,
+      }),
+    });
 
-    const complaint = {
-      id: newComplaintId,
-      description: description,
-      status: "Under Review",
-   };
+    const data = await response.json();
 
-    localStorage.setItem("foodSentinelComplaint", JSON.stringify(complaint));
+    if (!response.ok) {
+      alert(data.error || "Something went wrong.");
+      return;
+    }
 
-    setComplaintId(newComplaintId);
+    setComplaintId(data.complaint.id);
     setSubmitted(true);
+  } catch {
+    alert("Unable to submit the complaint.");
   }
+}
 
   return (
     <main className="min-h-screen bg-slate-50 px-6 py-12">
@@ -100,6 +114,8 @@ export default function Report() {
                 <input
                   id="location"
                   type="text"
+                  value={location}
+                  onChange={(event) => setLocation(event.target.value)} 
                   placeholder="Enter the location"
                   required
                   className="mt-2 block w-full rounded-xl border border-slate-300 p-3 text-sm text-black file:text-black"
