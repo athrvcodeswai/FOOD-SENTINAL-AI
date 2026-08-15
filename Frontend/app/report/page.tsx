@@ -5,9 +5,21 @@ import { useState } from "react";
 export default function Report() {
   const [description, setDescription] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [complaintId, setComplaintId] = useState("");
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const newComplaintId = `FS-${Date.now()}`;
+
+    const complaint = {
+      id: newComplaintId,
+      description: description,
+      status: "Under Review",
+   };
+
+    localStorage.setItem("foodSentinelComplaint", JSON.stringify(complaint));
+
+    setComplaintId(newComplaintId);
     setSubmitted(true);
   }
 
@@ -35,6 +47,9 @@ export default function Report() {
               </h2>
               <p className="mt-2 text-green-800">
                 Thank you. Your complaint has been received.
+              </p>
+              <p className="mt-4 font-semibold text-green-900">
+                  Your Complaint ID: {complaintId}
               </p>
             </div>
           ) : (

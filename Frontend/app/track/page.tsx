@@ -5,12 +5,30 @@ import { useState } from "react";
 export default function TrackComplaint() {
   const [complaintId, setComplaintId] = useState("");
   const [searched, setSearched] = useState(false);
-
+  const [complaint, setComplaint] = useState<{
+    id: string;
+    description: string;
+    status: string;
+  } | null>(null);
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSearched(true);
+   event.preventDefault();
+
+   const savedComplaint = localStorage.getItem("foodSentinelComplaint");
+
+   if (savedComplaint) {
+    const parsedComplaint = JSON.parse(savedComplaint);
+
+    if (parsedComplaint.id === complaintId.trim()) {
+      setComplaint(parsedComplaint);
+    } else {
+      setComplaint(null);
+    }
+  } else {
+    setComplaint(null);
   }
 
+  setSearched(true);
+}
   return (
     <main className="min-h-screen bg-slate-50 px-6 py-12">
       <div className="mx-auto max-w-2xl">
@@ -55,26 +73,40 @@ export default function TrackComplaint() {
           </form>
 
           {searched && (
-            <div className="mt-8 rounded-2xl bg-green-50 p-6">
-              <h2 className="text-lg font-bold text-green-900">
-                Complaint received
-              </h2>
+            <div className="mt-8">
+              {complaint ? (
+                <div className="rounded-2xl bg-green-50 p-6">
+                  <h2 className="text-lg font-bold text-green-900">
+                    Complaint found
+                  </h2>
 
-              <p className="mt-2 text-green-800">
-                Complaint ID:{" "}
-                <span className="font-semibold">{complaintId}</span>
-              </p>
+                  <p className="mt-2 text-green-800">
+                    Complaint ID:{" "}
+                    <span className="font-semibold">{complaint.id}</span>
+                  </p>
 
-              <div className="mt-5 border-l-2 border-green-600 pl-4">
-                <p className="font-semibold text-slate-900">
-                  Status: Under Review
-                </p>
+                  <div className="mt-5 border-l-2 border-green-600 pl-4">
+                    <p className="font-semibold text-slate-900">
+                      Status: {complaint.status}
+                    </p>
 
-                <p className="mt-1 text-sm text-slate-600">
-                  Your complaint has been received and is waiting for review
-                  by the food safety team.
-                </p>
-              </div>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Your complaint has been received and is waiting for review
+                      by the food safety team.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-red-50 p-6">
+                  <h2 className="text-lg font-bold text-red-900">
+                    Complaint not found
+                  </h2>
+
+                  <p className="mt-2 text-red-800">
+                    Please check your complaint ID and try again.
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
