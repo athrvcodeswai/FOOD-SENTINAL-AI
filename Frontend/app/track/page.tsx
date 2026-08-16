@@ -8,6 +8,7 @@ export default function TrackComplaint() {
   const [complaint, setComplaint] = useState<{
     id: string;
     description: string;
+    location: string;
     status: string;
   } | null>(null);
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -98,12 +99,18 @@ export default function TrackComplaint() {
                     Complaint ID:{" "}
                     <span className="font-semibold">{complaint.id}</span>
                   </p>
-
+                  <p className="mt-2 text-green-800">
+                     Location:{" "}
+                    <span className="font-semibold">{complaint.location}</span>
+                  </p>
                   <div className="mt-5 border-l-2 border-green-600 pl-4">
                     <p className="font-semibold text-slate-900">
                       Status: {complaint.status}
                     </p>
-
+                  <p className="mt-3 text-slate-700">
+                     Description:{" "}
+                    <span className="font-medium">{complaint.description}</span>
+                  </p>
                     <p className="mt-1 text-sm text-slate-600">
                       Your complaint has been received and is waiting for review
                       by the food safety team.
