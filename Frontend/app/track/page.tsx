@@ -10,25 +10,39 @@ export default function TrackComplaint() {
     description: string;
     status: string;
   } | null>(null);
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-   event.preventDefault();
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  event.preventDefault();
 
-   const savedComplaint = localStorage.getItem("foodSentinelComplaint");
+  const id = complaintId.trim();
 
-   if (savedComplaint) {
-    const parsedComplaint = JSON.parse(savedComplaint);
+  if (!id) {
+    setComplaint(null);
+    setSearched(true);
+    return;
+  }
 
-    if (parsedComplaint.id === complaintId.trim()) {
-      setComplaint(parsedComplaint);
-    } else {
+  try {
+    const response = await fetch(
+      `/api/complaints?id=${encodeURIComponent(id)}`
+    );
+
+    if (!response.ok) {
       setComplaint(null);
+      setSearched(true);
+      return;
     }
-  } else {
+
+    const result = await response.json();
+
+    setComplaint(result.complaint);
+  } catch (error) {
+    console.error("Failed to track complaint:", error);
     setComplaint(null);
   }
 
   setSearched(true);
 }
+
   return (
     <main className="min-h-screen bg-slate-50 px-6 py-12">
       <div className="mx-auto max-w-2xl">
