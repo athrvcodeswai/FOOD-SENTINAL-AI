@@ -17,7 +17,7 @@ export default function TrackComplaint() {
   const id = complaintId.trim();
 
   if (!id) {
-    setComplaint(null);
+    setComplaint(null); 
     setSearched(true);
     return;
   }
@@ -111,7 +111,7 @@ export default function TrackComplaint() {
                      Description:{" "}
                     <span className="font-medium">{complaint.description}</span>
                   </p>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-slate-600"> 
                       Your complaint has been received and is waiting for review
                       by the food safety team.
                     </p>
