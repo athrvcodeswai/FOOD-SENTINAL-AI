@@ -6,9 +6,45 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+// --- RATE LIMITING SETUP ---
+// Store IP addresses and their submission timestamps
+const rateLimitMap = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_REQUESTS_PER_WINDOW = 3; // Max 3 complaints per 15 minutes
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const userRequests = rateLimitMap.get(ip) || [];
+  
+  // Filter out requests older than 15 minutes
+  const recentRequests = userRequests.filter((timestamp) => now - timestamp < RATE_LIMIT_WINDOW_MS);
+  
+  if (recentRequests.length >= MAX_REQUESTS_PER_WINDOW) {
+    return false; // Rate limit exceeded
+  }
+  
+  // Add the new request timestamp and update the map
+  recentRequests.push(now);
+  rateLimitMap.set(ip, recentRequests);
+  return true; // Allowed
+}
+// ---------------------------
+
 export async function POST(request: Request) {
   try {
-    // 1. Read the FormData instead of JSON
+    // --- RATE LIMITING CHECK ---
+    // In Next.js, we get the IP from the headers (especially when hosted on Vercel/similar)
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const ip = forwardedFor ? forwardedFor.split(',')[0] : "unknown-ip";
+
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { error: "Too many complaints submitted recently. Please try again later." },
+        { status: 429 } // 429 is the standard HTTP status for rate limiting
+      );
+    }
+    // ---------------------------
+
     const formData = await request.formData();
     
     const name = formData.get("name") as string;
@@ -27,10 +63,8 @@ export async function POST(request: Request) {
 
     let photo_url = null;
 
-    // 2. If a photo was attached, upload it to Supabase Storage
     if (photo) {
       const fileExt = photo.name.split('.').pop();
-      // Generate a random file name to prevent overwriting
       const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
       
       const arrayBuffer = await photo.arrayBuffer();
@@ -38,7 +72,7 @@ export async function POST(request: Request) {
 
       const { data: uploadData, error: uploadError } = await supabase
         .storage
-        .from("complaints") // Matches your bucket name
+        .from("complaints")
         .upload(fileName, buffer, {
           contentType: photo.type,
         });
@@ -48,7 +82,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Failed to upload photo." }, { status: 500 });
       }
 
-      // 3. Get the public URL to save in the database
       const { data: publicUrlData } = supabase.storage
         .from("complaints")
         .getPublicUrl(fileName);
@@ -58,7 +91,6 @@ export async function POST(request: Request) {
 
     const complaintId = `FS-${Date.now()}`;
 
-    // 4. Save everything to the database
     const { data, error } = await supabase
       .from("complaints")
       .insert({
@@ -69,7 +101,7 @@ export async function POST(request: Request) {
         email,
         contact,
         status: "under_review",
-        photo_url: photo_url, // Now contains the actual Storage URL
+        photo_url: photo_url,
       })
       .select()
       .single();
@@ -102,7 +134,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from("complaints")
-    .select("created_at, id, description, location, status, photo_url") // ONLY select public-safe fields
+    .select("id, description, location, status, photo_url") 
     .eq("id", complaintId)
     .single();
 
