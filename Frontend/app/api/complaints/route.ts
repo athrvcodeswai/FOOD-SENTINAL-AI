@@ -10,11 +10,11 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const { description, location, photo_url } = body;
+    const {name, email, contact, description, location, photo_url } = body;
 
-    if (!description || !location) {
+    if (!name || !email || !contact || !description || !location) {
       return NextResponse.json(
-        { error: "Description and location are required." },
+        { error: "Name, email, contact, description, and location are required." },
         { status: 400 }
       );
     }
@@ -27,6 +27,9 @@ export async function POST(request: Request) {
         id: complaintId,
         description,
         location,
+        name,
+        email,
+        contact,
         status: "under_review",
         photo_url: photo_url || null,
       })
@@ -72,7 +75,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from("complaints")
-    .select("*")
+    .select("created_at, id, description, location, status, photo_url") // ONLY select public-safe fields
     .eq("id", complaintId)
     .single();
 
