@@ -10,6 +10,7 @@ export default function TrackComplaint() {
     description: string;
     location: string;
     status: string;
+    photo_url?: string; // <-- Added this
   } | null>(null);
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -107,10 +108,26 @@ export default function TrackComplaint() {
                     <p className="font-semibold text-slate-900">
                       Status: {complaint.status}
                     </p>
-                  <p className="mt-3 text-slate-700">
+                  
+                    <p className="mt-3 text-slate-700">
                      Description:{" "}
                     <span className="font-medium">{complaint.description}</span>
                   </p>
+
+                  
+                  {complaint.photo_url && (
+                    <div className="mt-4">
+                      <p className="mb-2 text-sm font-semibold text-slate-700">
+                        Attached Evidence:
+                      </p>
+                      <img 
+                        src={complaint.photo_url} 
+                        alt="Complaint evidence" 
+                        className="max-h-64 rounded-xl border border-slate-200 object-cover shadow-sm"
+                      />
+                    </div>
+                  )}
+                
                     <p className="mt-1 text-sm text-slate-600"> 
                       Your complaint has been received and is waiting for review
                       by the food safety team.
