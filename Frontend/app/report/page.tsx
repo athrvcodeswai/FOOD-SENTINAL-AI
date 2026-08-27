@@ -3,39 +3,56 @@
 import { useState } from "react";
 
 export default function Report() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [contact, setContact] = useState("");
   const [description, setDescription] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [complaintId, setComplaintId] = useState("");
   const [location, setLocation] = useState("");
+  // 1. ADD PHOTO STATE
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-  event.preventDefault();
+    event.preventDefault();
+    setIsSubmitting(true); // Prevent double clicks during upload
 
-  try {
-    const response = await fetch("/api/complaints", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        description,
-        location,
-      }),
-    });
+    try {
+      // 2. USE FORMDATA INSTEAD OF JSON
+      const formData = new FormData();
+      formData.append("name", name);
+      formData.append("email", email);
+      formData.append("contact", contact);
+      formData.append("description", description);
+      formData.append("location", location);
+      
+      if (photo) {
+        formData.append("photo", photo);
+      }
 
-    const data = await response.json();
+      const response = await fetch("/api/complaints", {
+        method: "POST",
+        // Notice we removed the "Content-Type" header. 
+        // The browser automatically sets it to multipart/form-data with a boundary.
+        body: formData,
+      });
 
-    if (!response.ok) {
-      alert(data.error || "Something went wrong.");
-      return;
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.error || "Something went wrong.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      setComplaintId(data.complaint.id);
+      setSubmitted(true);
+    } catch {
+      alert("Unable to submit the complaint.");
+      setIsSubmitting(false);
     }
-
-    setComplaintId(data.complaint.id);
-    setSubmitted(true);
-  } catch {
-    alert("Unable to submit the complaint.");
   }
-}
 
   return (
     <main className="min-h-screen bg-slate-50 px-6 py-12">
@@ -68,6 +85,60 @@ export default function Report() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+             <div>
+              <label
+                htmlFor="name"
+                className="block text-sm font-semibold text-slate-900"
+              >
+                Full Name
+              </label>
+
+              <input
+                id="name"
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Enter your full name"
+                required
+                className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-black placeholder:text-slate-400 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+              />
+            </div>
+              <div>
+                  <label
+                    htmlFor="email"
+                    className="block text-sm font-semibold text-slate-900"
+                  >
+                    Email Address
+                  </label>
+
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="Enter your email address"
+                    required
+                    className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-black placeholder:text-slate-400 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="contact"
+                    className="block text-sm font-semibold text-slate-900"
+                  >
+                    Contact Number
+                  </label>
+
+                  <input
+                    id="contact"
+                    type="tel"
+                    value={contact}
+                    onChange={(event) => setContact(event.target.value)}
+                    placeholder="Enter your contact number"
+                    required
+                    className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-black placeholder:text-slate-400 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                  />
+                </div>
               <div>
                 <label
                   htmlFor="description"
@@ -99,6 +170,7 @@ export default function Report() {
                   id="photo"
                   type="file"
                   accept="image/*"
+                  onChange={(e) => setPhoto(e.target.files ? e.target.files[0] : null)}
                   className="mt-2 block w-full rounded-xl border border-slate-300 p-3 text-sm text-black file:text-black"
                 />
               </div>
