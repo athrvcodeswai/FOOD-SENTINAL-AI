@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 interface Complaint {
   id: string;
@@ -17,11 +24,24 @@ interface Complaint {
 }
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    async function fetchComplaints() {
+    async function checkAuthAndFetch() {
+      // 1. Check if user is logged in
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        router.push("/admin/login");
+        return;
+      }
+      
+      setIsAuthenticated(true);
+
+      // 2. Fetch the data if authenticated
       try {
         const res = await fetch("/api/complaints/admin/complaints");
         if (!res.ok) throw new Error("Failed to fetch");
@@ -33,11 +53,16 @@ export default function AdminDashboard() {
         setLoading(false);
       }
     }
-    fetchComplaints();
-  }, []);
-  
+    
+    checkAuthAndFetch();
+  }, [router]);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.push("/admin/login");
+  };
+
   const handleStatusChange = async (id: string, newStatus: string) => {
-    // Optimistically update the UI
     setComplaints((prev) =>
       prev.map((c) => (c.id === id ? { ...c, status: newStatus } : c))
     );
@@ -49,13 +74,10 @@ export default function AdminDashboard() {
         body: JSON.stringify({ id, status: newStatus }),
       });
 
-      if (!res.ok) {
-        throw new Error("Failed to update status");
-      }
+      if (!res.ok) throw new Error("Failed to update status");
     } catch (error) {
       console.error("Status update error:", error);
       alert("Failed to update status in the database.");
-      // If it fails, refresh the page to get the true database state
       window.location.reload(); 
     }
   };
@@ -69,10 +91,10 @@ export default function AdminDashboard() {
     }
   };
 
-  if (loading) {
+  if (loading || !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <p className="text-slate-500 font-medium animate-pulse">Loading dashboard data...</p>
+        <p className="text-slate-500 font-medium animate-pulse">Verifying credentials & loading data...</p>
       </div>
     );
   }
@@ -80,13 +102,21 @@ export default function AdminDashboard() {
   return (
     <main className="min-h-screen bg-slate-50 p-6 md:p-12">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-8 flex items-end justify-between">
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-900">Authority Dashboard</h1>
             <p className="mt-2 text-slate-600">Review and manage incoming food safety complaints.</p>
           </div>
-          <div className="text-sm font-medium text-slate-500">
-            Total Records: {complaints.length}
+          <div className="flex items-center gap-4">
+            <span className="text-sm font-medium text-slate-500">
+              Total Records: {complaints.length}
+            </span>
+            <button 
+              onClick={handleSignOut}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              Sign Out
+            </button>
           </div>
         </div>
 
