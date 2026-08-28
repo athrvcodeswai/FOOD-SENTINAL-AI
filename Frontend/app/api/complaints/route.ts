@@ -33,7 +33,6 @@ function analyzeComplaint(description: string) {
   let severity = "Low";
   let ai_flags = null;
 
-  // 1. Category Classification
   if (lowerDesc.includes("rat") || lowerDesc.includes("mouse") || lowerDesc.includes("cockroach") || lowerDesc.includes("pest") || lowerDesc.includes("insect") || lowerDesc.includes("bug") || lowerDesc.includes("fly")) {
     category = "Pest/Insect Issue";
   } else if (lowerDesc.includes("hair") || lowerDesc.includes("glass") || lowerDesc.includes("plastic") || lowerDesc.includes("stone") || lowerDesc.includes("metal")) {
@@ -44,7 +43,6 @@ function analyzeComplaint(description: string) {
     category = "Staff/Kitchen Hygiene";
   }
 
-  // 2. Severity Estimation
   if (category === "Pest/Insect Issue" || category === "Food Contamination" || lowerDesc.includes("sick") || lowerDesc.includes("vomit") || lowerDesc.includes("hospital") || lowerDesc.includes("poison")) {
     severity = "Critical";
   } else if (category === "Spoiled/Expired Food" || lowerDesc.includes("foul") || lowerDesc.includes("stink")) {
@@ -53,11 +51,9 @@ function analyzeComplaint(description: string) {
     severity = "Medium";
   }
 
-  // 3. Basic Spam/Suspicion Flagging
   if (description.length < 15) {
     ai_flags = "Flagged: Description is unusually short. Possible spam.";
   } else if (/(.)\1{4,}/.test(lowerDesc)) {
-    // Flags repeated characters like "aaaaaa" or "hiiiiii"
     ai_flags = "Flagged: Contains suspicious repeated characters.";
   }
 
@@ -94,7 +90,24 @@ export async function POST(request: Request) {
     }
 
     // Run the AI analysis
-    const { category, severity, ai_flags } = analyzeComplaint(description);
+    let { category, severity, ai_flags } = analyzeComplaint(description);
+
+    // --- DUPLICATE DETECTION LOGIC ---
+    // Check Supabase for existing complaints at the same location with the same category
+    const { data: duplicateData, error: duplicateError } = await supabase
+      .from("complaints")
+      .select("id")
+      .ilike("location", location) // case-insensitive match
+      .eq("category", category);
+
+    if (!duplicateError && duplicateData && duplicateData.length > 0) {
+      const dupCount = duplicateData.length;
+      const dupMessage = `Potential Cluster: ${dupCount} previous report(s) found matching this location and category.`;
+      
+      // Append the duplicate warning to any existing AI flags
+      ai_flags = ai_flags ? `${ai_flags} | ${dupMessage}` : dupMessage;
+    }
+    // ---------------------------------
 
     let photo_url = null;
 
@@ -137,9 +150,9 @@ export async function POST(request: Request) {
         contact,
         status: "under_review",
         photo_url: photo_url,
-        category, // <-- NEW
-        severity, // <-- NEW
-        ai_flags, // <-- NEW
+        category,
+        severity,
+        ai_flags,
       })
       .select()
       .single();
