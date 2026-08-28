@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
+import dynamic from "next/dynamic";
+
+// Dynamically import the map to prevent "window is not defined" SSR errors
+const MapComponent = dynamic(() => import("./MapComponent"), { ssr: false });
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -16,6 +20,8 @@ interface Complaint {
   contact: string;
   description: string;
   location: string;
+  lat: number | null;
+  lng: number | null;
   status: string;
   photo_url: string | null;
   category: string;
@@ -31,7 +37,6 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     async function checkAuthAndFetch() {
-      // 1. Check if user is logged in
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
@@ -41,7 +46,6 @@ export default function AdminDashboard() {
       
       setIsAuthenticated(true);
 
-      // 2. Fetch the data if authenticated
       try {
         const res = await fetch("/api/complaints/admin/complaints");
         if (!res.ok) throw new Error("Failed to fetch");
@@ -120,6 +124,13 @@ export default function AdminDashboard() {
           </div>
         </div>
 
+        {/* HEATMAP SECTION */}
+        <div className="mb-8">
+          <h2 className="text-lg font-semibold text-slate-900 mb-4">Incident Heatmap</h2>
+          <MapComponent complaints={complaints} />
+        </div>
+
+        {/* DATA TABLE SECTION */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
