@@ -81,6 +81,10 @@ export async function POST(request: Request) {
     const description = formData.get("description") as string;
     const location = formData.get("location") as string;
     const photo = formData.get("photo") as File | null;
+    const latStr = formData.get("lat") as string | null;
+    const lngStr = formData.get("lng") as string | null;
+    const lat = latStr ? parseFloat(latStr) : null;
+    const lng = lngStr ? parseFloat(lngStr) : null;
 
     if (!name || !email || !contact || !description || !location) {
       return NextResponse.json(
@@ -153,6 +157,8 @@ export async function POST(request: Request) {
         category,
         severity,
         ai_flags,
+        lat, // <-- Added lat
+        lng, // <-- Added lng
       })
       .select()
       .single();
