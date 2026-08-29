@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
+
+// Initialize Gemini
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
 // --- RATE LIMITING SETUP ---
 const rateLimitMap = new Map<string, number[]>();
@@ -25,13 +29,13 @@ function checkRateLimit(ip: string): boolean {
   return true; 
 }
 
-// --- AI-ASSISTED SCREENING LOGIC ---
+// --- AI TEXT SCREENING LOGIC ---
 function analyzeComplaint(description: string) {
   const lowerDesc = description.toLowerCase();
   
   let category = "Other";
   let severity = "Low";
-  let ai_flags = null;
+  let ai_flags: string | null = null;
 
   if (lowerDesc.includes("rat") || lowerDesc.includes("mouse") || lowerDesc.includes("cockroach") || lowerDesc.includes("pest") || lowerDesc.includes("insect") || lowerDesc.includes("bug") || lowerDesc.includes("fly")) {
     category = "Pest/Insect Issue";
@@ -52,7 +56,7 @@ function analyzeComplaint(description: string) {
   }
 
   if (description.length < 15) {
-    ai_flags = "Flagged: Description is unusually short. Possible spam.";
+    ai_flags = "Flagged: Description unusually short. Possible spam.";
   } else if (/(.)\1{4,}/.test(lowerDesc)) {
     ai_flags = "Flagged: Contains suspicious repeated characters.";
   }
@@ -93,22 +97,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // Run the AI analysis
+    // Run the AI text analysis
     let { category, severity, ai_flags } = analyzeComplaint(description);
 
     // --- DUPLICATE DETECTION LOGIC ---
-    // Check Supabase for existing complaints at the same location with the same category
     const { data: duplicateData, error: duplicateError } = await supabase
       .from("complaints")
       .select("id")
-      .ilike("location", location) // case-insensitive match
+      .ilike("location", location) 
       .eq("category", category);
 
     if (!duplicateError && duplicateData && duplicateData.length > 0) {
       const dupCount = duplicateData.length;
       const dupMessage = `Potential Cluster: ${dupCount} previous report(s) found matching this location and category.`;
-      
-      // Append the duplicate warning to any existing AI flags
       ai_flags = ai_flags ? `${ai_flags} | ${dupMessage}` : dupMessage;
     }
     // ---------------------------------
@@ -122,6 +123,41 @@ export async function POST(request: Request) {
       const arrayBuffer = await photo.arrayBuffer();
       const buffer = new Uint8Array(arrayBuffer);
 
+      
+     // --- GEMINI VISION AI LOGIC ---
+      try {
+        const base64Image = Buffer.from(buffer).toString("base64");
+        // Reverting to the official, stable model
+        const model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
+        const prompt = "Analyze this food image for safety issues. Do you see any pests (cockroaches, bugs, rodents), mold, foreign objects, or severe hygiene violations? If you find a safety issue, reply with a short, 1-2 sentence warning. If the food looks normal and safe, reply strictly with: 'No visible violations.'";
+        
+        const imageParts = [
+          {
+            inlineData: {
+              data: base64Image,
+              mimeType: photo.type
+            }
+          }
+        ];
+        
+        console.log("Sending image to Gemini 3.6 Flash...");
+        const result = await model.generateContent([prompt, ...imageParts]);
+        const visionText = result.response.text().trim();
+        console.log("Gemini Response:", visionText);
+
+        if (!visionText.toLowerCase().includes("no visible violations")) {
+          const visionFlag = `Vision AI Alert: ${visionText}`;
+          ai_flags = ai_flags ? `${ai_flags} | ${visionFlag}` : visionFlag;
+          severity = "Critical"; 
+          
+          if (visionText.toLowerCase().includes("bug") || visionText.toLowerCase().includes("cockroach") || visionText.toLowerCase().includes("pest")) {
+            category = "Pest/Insect Issue";
+          }
+        }
+      } catch (visionError) {
+        console.error("🔥 GEMINI CRASH DETAILS:", visionError);
+      }
+      // -------------------------------
       const { data: uploadData, error: uploadError } = await supabase
         .storage
         .from("complaints")
@@ -157,8 +193,8 @@ export async function POST(request: Request) {
         category,
         severity,
         ai_flags,
-        lat, // <-- Added lat
-        lng, // <-- Added lng
+        lat,
+        lng,
       })
       .select()
       .single();
